@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Download, RotateCcw, Save, Sparkles } from 'lucide-react';
+import { Download, Mic, RotateCcw, Save, Sparkles } from 'lucide-react';
 import { Badge, Button, Card } from '../components/ui/Primitives';
+import { useWisprFlow } from '../hooks/useWisprFlow';
 import { useShop } from '../store/ShopContext';
 import { LanguageMode } from '../types';
 
 export const SettingsPage: React.FC = () => {
   const { state, updateSettings, resetDemoData, exportShopData, addToast } = useShop();
+  const wispr = useWisprFlow();
 
   const [shopName, setShopName] = useState(state.settings.shopName);
   const [ownerName, setOwnerName] = useState(state.settings.ownerName);
@@ -165,6 +167,23 @@ export const SettingsPage: React.FC = () => {
             Reset Demo Data
           </Button>
         </div>
+      </Card>
+
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2">
+            <Mic className="h-5 w-5 text-[#354B3B]" />
+            <h2 className="font-serif text-2xl text-[#292821]">Wispr Flow Voice Engine</h2>
+          </div>
+          <Badge variant={wispr.serverConfigured ? 'green' : 'orange'}>
+            {wispr.serverConfigured ? 'CONNECTED VIA BACKEND' : 'FALLBACK ACTIVE'}
+          </Badge>
+        </div>
+        <p className="text-sm text-[#777467]">
+          {wispr.serverConfigured
+            ? 'Wispr Flow 16kHz WAV transcription is active through the secure /api/wispr/transcribe server proxy with your shop customer and product dictionary context.'
+            : 'Set WISPR_FLOW_API_KEY in .env or Docker environment variables to enable Wispr Flow server-side transcription. Until then, Web Speech API and manual text input remain active.'}
+        </p>
       </Card>
     </div>
   );

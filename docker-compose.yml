@@ -1,0 +1,13 @@
+services:
+  kadaikural:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kadaikural-app
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - WISPR_FLOW_API_KEY=${WISPR_FLOW_API_KEY:-}
+      - WISPR_FLOW_API_URL=${WISPR_FLOW_API_URL:-https://platform-api.wisprflow.ai/api/v1/dash/api}
+    restart: unless-stopped

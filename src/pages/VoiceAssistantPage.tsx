@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
@@ -20,6 +20,7 @@ import {
 import { VoiceWaveform } from '../components/animations/MotionPrimitives';
 import { Badge, Button, Card } from '../components/ui/Primitives';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
+import { useWisprFlow } from '../hooks/useWisprFlow';
 import { parseVoiceOrTextInput } from '../services/voiceParser';
 import { useShop } from '../store/ShopContext';
 import {
@@ -84,6 +85,27 @@ export const VoiceAssistantPage: React.FC = () => {
   const timersRef = useRef<number[]>([]);
 
   const speech = useSpeechRecognition(state.settings.preferredLanguage);
+  const wispr = useWisprFlow();
+  const [preferWispr, setPreferWispr] = useState(true);
+
+  const dictionaryContext = useMemo(() => {
+    const terms = new Set<string>([
+      'KadaiKural',
+      state.settings.shopName,
+      'Innaiku',
+      'Naalaiku',
+      'Udhaar',
+      'evlo',
+      'baaki',
+      'rupees',
+      ...state.customers.map((c) => c.name),
+      ...state.products.map((p) => p.name),
+      ...state.suppliers.map((s) => s.name),
+    ]);
+    return Array.from(terms).filter(Boolean);
+  }, [state.settings.shopName, state.customers, state.products, state.suppliers]);
+
+  const useWisprEngine = wispr.serverConfigured && preferWispr;
 
   useEffect(() => {
     return () => {
@@ -167,7 +189,26 @@ export const VoiceAssistantPage: React.FC = () => {
     timersRef.current.push(t1);
   };
 
-  const handleMicToggle = () => {
+  const handleMicToggle = async () => {
+    // Active Wispr Flow 16kHz WAV capture flow
+    if (wispr.isRecording) {
+      setVoiceState('PROCESSING');
+      const result = await wispr.stopAndTranscribe({
+        language: state.settings.preferredLanguage,
+        dictionaryContext,
+        ownerName: state.settings.ownerName,
+      });
+      if (result.error || !result.text) {
+        setVoiceState('ERROR');
+        setErrorMessage(
+          result.error || 'Wispr Flow did not return speech text. Please try again or type below.',
+        );
+        return;
+      }
+      processUtterance(result.text);
+      return;
+    }
+
     if (speech.isListening) {
       speech.stopListening();
       if (speech.transcript.trim()) {
@@ -182,6 +223,19 @@ export const VoiceAssistantPage: React.FC = () => {
     setParseResult(null);
     setDrafts([]);
     setErrorMessage(null);
+
+    if (useWisprEngine) {
+      const ok = await wispr.startRecording();
+      if (ok) {
+        setVoiceState('LISTENING');
+      } else {
+        setVoiceState('ERROR');
+        setErrorMessage(
+          'Microphone permission is required for Wispr Flow audio capture. You can also type or tap a demo phrase below.',
+        );
+      }
+      return;
+    }
 
     const started = speech.startListening((finalText) => {
       processUtterance(finalText);
@@ -234,6 +288,7 @@ export const VoiceAssistantPage: React.FC = () => {
   const handleReset = () => {
     clearTimers();
     speech.stopListening();
+    wispr.cancelRecording();
     setVoiceState('IDLE');
     setParseResult(null);
     setDrafts([]);
@@ -284,13 +339,25 @@ export const VoiceAssistantPage: React.FC = () => {
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant={voiceState === 'ERROR' ? 'red' : voiceState === 'CONFIRMATION' ? 'orange' : 'green'}>
               {stateBadgeText[voiceState]}
             </Badge>
-            <span className="text-xs text-[#777467]">
-              Voice-First Shop Manager
-            </span>
+            <button
+              type="button"
+              onClick={() => wispr.serverConfigured && setPreferWispr((v) => !v)}
+              title="Toggle between Wispr Flow AI and Browser Web Speech when Wispr Flow API is configured"
+              className="cursor-pointer"
+            >
+              <Badge variant={useWisprEngine ? 'green' : 'muted'}>
+                <Sparkles className="h-3 w-3" />
+                {useWisprEngine
+                  ? 'Wispr Flow AI (16kHz WAV)'
+                  : wispr.serverConfigured
+                    ? 'Browser Web Speech (Wispr Paused)'
+                    : 'Web Speech Fallback (Set WISPR_FLOW_API_KEY)'}
+              </Badge>
+            </button>
           </div>
           <h1 className="mt-2 font-serif text-3xl sm:text-4xl text-[#292821]">
             “Sollunga, KadaiKural Kekuthu!”
@@ -378,7 +445,11 @@ export const VoiceAssistantPage: React.FC = () => {
                 onClick={handleMicToggle}
                 whileHover={prefersReduced ? undefined : { scale: 1.04 }}
                 whileTap={prefersReduced ? undefined : { scale: 0.95 }}
-                aria-label={speech.isListening ? 'Stop listening' : 'Tap microphone to speak'}
+                aria-label={
+                  speech.isListening || wispr.isRecording
+                    ? 'Stop listening'
+                    : 'Tap microphone to speak'
+                }
                 className={`relative z-10 flex h-24 w-24 items-center justify-center rounded-full shadow-xl transition-colors cursor-pointer ${
                   voiceState === 'LISTENING'
                     ? 'bg-[#D8874A] text-[#FAF8F3]'
@@ -420,7 +491,10 @@ export const VoiceAssistantPage: React.FC = () => {
 
             <p className="mt-2 text-sm font-semibold text-[#292821]">
               {voiceState === 'IDLE' && 'Tap the microphone and speak — or type below'}
-              {voiceState === 'LISTENING' && (speech.transcript || 'Listening to your voice...')}
+              {voiceState === 'LISTENING' &&
+                (wispr.isRecording
+                  ? 'Recording 16kHz audio for Wispr Flow... tap mic again when done'
+                  : speech.transcript || 'Listening to your voice...')}
               {voiceState === 'PROCESSING' && 'Cleaning speech and extracting numbers...'}
               {voiceState === 'UNDERSTANDING' && 'Understanding your shop intent...'}
               {voiceState === 'CONFIRMATION' && 'Review these entries before I save them'}
