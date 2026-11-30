@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@theme {
+  --color-beige-primary: #F5F0E6;
+  --color-beige-secondary: #EDE5D7;
+  --color-card-bg: #FAF8F3;
+  --color-forest: #253A2E;
+  --color-deep-green: #354B3B;
+  --color-muted-green: #7C927B;
+  --color-text-primary: #292821;
+  --color-text-secondary: #777467;
+  --color-border-warm: #E2D9CB;
+  --color-accent-orange: #D8874A;
+  --color-soft-orange: #F3DFCC;
+  --color-status-success: #68886C;
+  --color-status-warning: #C18A4D;
+  --color-status-error: #C76B5D;
+
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #F5F0E6;
+    color: #292821;
+  }
+
+  body {
+    margin: 0;
+    background-color: #F5F0E6;
+    color: #292821;
+    overflow-x: clip;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #253A2E;
+    outline-offset: 2px;
+  }
+}
+
+/* Subtle warm paper grain overlay */
+.paper-grain {
+  background-image: radial-gradient(rgba(41, 40, 33, 0.03) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+/* Custom warm scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #EDE5D7;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #C9BFA9;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #777467;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
